@@ -182,7 +182,7 @@
                             android:layout_marginStart="8dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="12dp"
-                            android:text="Pick" />
+                            android:text="Folder" />
                     </LinearLayout>
 
                     <!-- Output Dir -->
@@ -221,7 +221,7 @@
                             android:layout_marginStart="8dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="12dp"
-                            android:text="Pick" />
+                            android:text="Folder" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
