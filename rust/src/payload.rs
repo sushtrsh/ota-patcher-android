@@ -236,11 +236,17 @@ impl PayloadSource {
                     if let Some(expected_hash) = &old_info.hash {
                         let actual = sha256_file(&mut f, old_info.size)?;
                         if &actual != expected_hash {
+                            let actual_size = f.metadata()?.len();
+                            let expected_size = old_info.size.unwrap_or(0);
+                            let mtk_hint = detect_mtk_wrapper(&mut f)?;
                             bail!(
-                                "Old image SHA-256 mismatch for {}: expected {}, got {}",
+                                "Old image SHA-256 mismatch for {}: expected {} ({} bytes), got {} (file {} bytes). {}",
                                 part.partition_name,
                                 hex::encode(expected_hash),
-                                hex::encode(actual)
+                                expected_size,
+                                hex::encode(actual),
+                                actual_size,
+                                mtk_hint.unwrap_or_else(|| "Use the exact pre-build raw partition image; do not skip verification.".to_string())
                             );
                         }
                     }
@@ -374,6 +380,30 @@ impl PayloadSource {
 
         Ok(())
     }
+}
+
+fn detect_mtk_wrapper(file: &mut File) -> Result<Option<String>> {
+    let mut header = [0u8; 512];
+    file.seek(SeekFrom::Start(0))?;
+    if file.read_exact(&mut header).is_err() {
+        file.seek(SeekFrom::Start(0))?;
+        return Ok(None);
+    }
+    file.seek(SeekFrom::Start(0))?;
+    let magic = u32::from_le_bytes(header[0..4].try_into().expect("4-byte slice"));
+    let ext_magic = u32::from_le_bytes(header[48..52].try_into().expect("4-byte slice"));
+    if magic != 0x5888_1688 || ext_magic != 0x5889_1689 {
+        return Ok(None);
+    }
+    let size_low = u32::from_le_bytes(header[4..8].try_into().expect("4-byte slice")) as u64;
+    let size_high = u32::from_le_bytes(header[68..72].try_into().expect("4-byte slice")) as u64;
+    let declared_size = size_low | (size_high << 32);
+    let name_end = header[8..40].iter().position(|b| *b == 0).unwrap_or(32);
+    let name = String::from_utf8_lossy(&header[8..8 + name_end]);
+    Ok(Some(format!(
+        "Detected MTK wrapper '{}' (declared payload {} bytes, 512-byte header). OTA hash covers the exact raw pre-build partition, so only use a stripped image if its SHA-256 matches.",
+        name, declared_size
+    )))
 }
 
 fn read_extents(file: &mut File, extents: &[Extent], block_size: u64) -> Result<Vec<u8>> {
