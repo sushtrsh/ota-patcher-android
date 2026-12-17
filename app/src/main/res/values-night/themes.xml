@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OtaPatcher" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#60A5FA</item>
+        <item name="colorOnPrimary">#0F172A</item>
+        <item name="colorPrimaryContainer">#1E3A8A</item>
+        <item name="colorOnPrimaryContainer">#DBEAFE</item>
+        <item name="android:colorBackground">#0B1120</item>
+        <item name="android:statusBarColor">#0B1120</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

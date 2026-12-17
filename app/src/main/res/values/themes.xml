@@ -1,3 +1,11 @@
 <resources>
-    <style name="Theme.OtaPatcher" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.OtaPatcher" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/md_primary</item>
+        <item name="colorOnPrimary">@color/md_on_primary</item>
+        <item name="colorPrimaryContainer">@color/md_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/md_on_primary_container</item>
+        <item name="android:colorBackground">@color/md_surface</item>
+        <item name="android:statusBarColor">@color/md_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>
