@@ -349,6 +349,9 @@ impl PayloadSource {
             }
         }
 
+        out_file.flush()?;
+        write_verity_hash_tree(&mut out_file, part, block_size)?;
+
         if let Some(new_info) = &part.new_partition_info {
             if let Some(new_sz) = new_info.size {
                 out_file.set_len(new_sz)?;
@@ -422,4 +425,95 @@ fn sha256_file(file: &mut File) -> Result<Vec<u8>> {
         hasher.update(&buf[..n]);
     }
     Ok(hasher.finalize().to_vec())
+}
+
+fn write_verity_hash_tree(
+    out_file: &mut File,
+    part: &PartitionUpdate,
+    block_size: u64,
+) -> Result<()> {
+    let (Some(data_ext), Some(tree_ext)) = (&part.hash_tree_data_extent, &part.hash_tree_extent)
+    else {
+        return Ok(());
+    };
+    let tree_blocks = tree_ext.num_blocks.unwrap_or(0);
+    let data_blocks = data_ext.num_blocks.unwrap_or(0);
+    if tree_blocks == 0 || data_blocks == 0 {
+        return Ok(());
+    }
+
+    let alg = part
+        .hash_tree_algorithm
+        .as_deref()
+        .unwrap_or("sha256")
+        .to_ascii_lowercase();
+    if alg != "sha256" {
+        bail!(
+            "Unsupported hash_tree_algorithm '{}' in {}",
+            alg,
+            part.partition_name
+        );
+    }
+
+    let salt = part.hash_tree_salt.as_deref().unwrap_or(&[]);
+    let bs = block_size as usize;
+
+    let mut levels: Vec<Vec<u8>> = Vec::new();
+    let data_start = data_ext.start_block.unwrap_or(0) * block_size;
+    out_file.seek(SeekFrom::Start(data_start))?;
+
+    let mut block_buf = vec![0u8; bs];
+    let mut level0 = Vec::with_capacity((data_blocks as usize) * 32);
+    for _ in 0..data_blocks {
+        out_file.read_exact(&mut block_buf)?;
+        let mut h = Sha256::new();
+        h.update(salt);
+        h.update(&block_buf);
+        level0.extend_from_slice(&h.finalize());
+    }
+    let rem = level0.len() % bs;
+    if rem != 0 {
+        level0.resize(level0.len() + (bs - rem), 0);
+    }
+    levels.push(level0);
+
+    loop {
+        let prev = levels.last().unwrap();
+        let prev_blocks = prev.len() / bs;
+        if prev_blocks <= 1 {
+            break;
+        }
+        let mut next_level = Vec::with_capacity(prev_blocks * 32);
+        for chunk in prev.chunks_exact(bs) {
+            let mut h = Sha256::new();
+            h.update(salt);
+            h.update(chunk);
+            next_level.extend_from_slice(&h.finalize());
+        }
+        let rem = next_level.len() % bs;
+        if rem != 0 {
+            next_level.resize(next_level.len() + (bs - rem), 0);
+        }
+        levels.push(next_level);
+    }
+
+    let tree_start = tree_ext.start_block.unwrap_or(0) * block_size;
+    out_file.seek(SeekFrom::Start(tree_start))?;
+    let mut total_written = 0u64;
+    for level in levels.iter().rev() {
+        out_file.write_all(level)?;
+        total_written += level.len() as u64;
+    }
+
+    let expected_bytes = tree_blocks * block_size;
+    if total_written != expected_bytes {
+        bail!(
+            "Hash tree size mismatch for {}: computed {} bytes, expected {} bytes",
+            part.partition_name,
+            total_written,
+            expected_bytes
+        );
+    }
+
+    Ok(())
 }

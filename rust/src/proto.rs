@@ -74,6 +74,14 @@ pub struct PartitionUpdate {
     pub new_partition_info: Option<PartitionInfo>,
     #[prost(message, repeated, tag = "8")]
     pub operations: Vec<InstallOperation>,
+    #[prost(message, optional, tag = "10")]
+    pub hash_tree_data_extent: Option<Extent>,
+    #[prost(message, optional, tag = "11")]
+    pub hash_tree_extent: Option<Extent>,
+    #[prost(string, optional, tag = "12")]
+    pub hash_tree_algorithm: Option<String>,
+    #[prost(bytes = "vec", optional, tag = "13")]
+    pub hash_tree_salt: Option<Vec<u8>>,
     #[prost(string, optional, tag = "17")]
     pub version: Option<String>,
 }
