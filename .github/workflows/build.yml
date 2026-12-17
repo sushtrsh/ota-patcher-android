@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,8 +56,13 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ota-patcher-apk
-          path: app/build/outputs/apk/debug/*.apk
+      - name: Publish APK to GitHub Release (direct .apk without zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ota-patcher-debug.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ota-patcher-debug.apk --clobber
+          else
+            gh release create latest ota-patcher-debug.apk --title "Latest Build" --notes "Automated debug APK build"
+          fi
