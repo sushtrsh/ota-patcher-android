@@ -1,0 +1,21 @@
+[package]
+name = "ota_patcher_jni"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "ota_patcher_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1.0"
+brotli = "7.0"
+bzip2 = "0.5"
+hex = "0.4"
+jni = "0.21"
+lzma-rs = "0.3"
+prost = "0.13"
+rayon = "1.10"
+ruzstd = "0.7"
+sha2 = "0.10"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }

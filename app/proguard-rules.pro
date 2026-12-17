@@ -1,0 +1,2 @@
+-keep class com.otapatcher.app.NativeBridge { *; }
+-keep interface com.otapatcher.app.ProgressCallback { *; }

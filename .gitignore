@@ -1,0 +1,7 @@
+.gradle/
+app/build/
+app/src/main/jniLibs/
+rust/target/
+local.properties
+*.iml
+.idea/
