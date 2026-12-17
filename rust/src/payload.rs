@@ -234,7 +234,7 @@ impl PayloadSource {
             if !skip_verify {
                 if let Some(old_info) = &part.old_partition_info {
                     if let Some(expected_hash) = &old_info.hash {
-                        let actual = sha256_file(&mut f)?;
+                        let actual = sha256_file(&mut f, old_info.size)?;
                         if &actual != expected_hash {
                             bail!(
                                 "Old image SHA-256 mismatch for {}: expected {}, got {}",
@@ -359,7 +359,7 @@ impl PayloadSource {
             if !skip_verify {
                 if let Some(expected_hash) = &new_info.hash {
                     out_file.flush()?;
-                    let actual = sha256_file(&mut out_file)?;
+                    let actual = sha256_file(&mut out_file, new_info.size)?;
                     if &actual != expected_hash {
                         bail!(
                             "Output SHA-256 mismatch for {}: expected {}, got {}",
@@ -413,16 +413,19 @@ fn write_extents(file: &mut File, extents: &[Extent], data: &[u8], block_size: u
     Ok(())
 }
 
-fn sha256_file(file: &mut File) -> Result<Vec<u8>> {
+fn sha256_file(file: &mut File, max_bytes: Option<u64>) -> Result<Vec<u8>> {
     file.seek(SeekFrom::Start(0))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
-    loop {
-        let n = file.read(&mut buf)?;
+    let mut remaining = max_bytes.unwrap_or(u64::MAX);
+    while remaining > 0 {
+        let to_read = (buf.len() as u64).min(remaining) as usize;
+        let n = file.read(&mut buf[..to_read])?;
         if n == 0 {
             break;
         }
         hasher.update(&buf[..n]);
+        remaining -= n as u64;
     }
     Ok(hasher.finalize().to_vec())
 }
